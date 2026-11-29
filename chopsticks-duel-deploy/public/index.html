@@ -1,0 +1,661 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CHOPSTICKS DUEL ONLINE</title>
+<style>
+
+*{box-sizing:border-box}
+html{width:100%;min-height:100%;-webkit-text-size-adjust:100%}
+body{
+    margin:0;
+    background:#0b1018;
+    color:#f1f4fa;
+    font-family:Arial,sans-serif;
+    min-height:100vh;
+    min-height:100dvh;
+    padding:12px;
+    padding-top:max(12px,env(safe-area-inset-top));
+    padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+button,input{font:inherit}
+button{
+    cursor:pointer;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+}
+#app{width:100%;max-width:620px;margin:auto}
+header{text-align:center;padding:12px 0 18px}
+header h1{font-size:26px;letter-spacing:3px;margin:0}
+header p{font-size:11px;color:#77869c;letter-spacing:2px}
+.panel{
+    background:#141d2a;
+    border:1px solid #28364a;
+    border-radius:15px;
+    padding:14px;
+    margin-bottom:12px;
+}
+input{
+    width:100%;
+    min-height:46px;
+    padding:13px;
+    background:#0d1520;
+    border:1px solid #354761;
+    border-radius:9px;
+    color:white;
+    outline:none;
+}
+button:disabled{opacity:.35;cursor:not-allowed}
+.action{
+    border:1px solid #354761;
+    background:#202e42;
+    color:#e8f1ff;
+    padding:11px 13px;
+    min-height:44px;
+    border-radius:9px;
+    font-weight:bold;
+}
+.primary{background:#28649a;border-color:#438bc8}
+.special{background:#49351e;border-color:#a87532;color:#ffd18c}
+.red{background:#542626;border-color:#9d4444}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.controls button{flex:1;min-width:0}
+.info{font-size:12px;color:#aab8ca;line-height:1.7}
+.hidden{display:none!important}
+#notice{font-size:13px;color:#b9c8da;min-height:22px;margin:10px 0}
+.user{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    padding:10px 0;
+    border-bottom:1px solid #273446;
+}
+.user:last-child{border:0}
+.user small{color:#8494a9}
+.turn{
+    text-align:center;
+    font-size:18px;
+    font-weight:bold;
+    padding:13px;
+    margin-bottom:12px;
+    border-radius:12px;
+    background:#1c293b;
+}
+.player-title{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin:10px 0;
+}
+.player-title span{font-size:11px;color:#8191a7}
+.cells{
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:7px;
+}
+.cell{
+    position:relative;
+    min-width:0;
+    min-height:54px;
+    aspect-ratio:1/1.15;
+    border:1px solid #34445c;
+    background:#1b293b;
+    border-radius:11px;
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:8px;
+    padding:3px;
+}
+.cell.selected{border:2px solid #63b6ff;background:#1b3853}
+.cell.range{border:2px solid #ffad42;background:#49351e}
+.cell.outside{border:2px solid #ff5555;background:#492323}
+.cell.dead{background:#111720;border:1px dashed #3a4655;color:#566174}
+.tally{display:flex;align-items:center;gap:3px;height:27px}
+.stick{display:block;width:3px;height:23px;border-radius:3px;background:#e8edf5}
+.dead .stick{background:#566174}
+.cell .index{font-size:10px;color:#8090a6}
+#message{font-size:13px;line-height:1.6;color:#b9c8da;min-height:22px;margin-top:12px}
+#log{max-height:125px;overflow:auto;font-size:11px;line-height:1.8;color:#8494a9}
+#log div{border-bottom:1px solid #273446;padding:3px 0}
+.tag{font-size:11px;padding:6px 10px;border-radius:20px;background:#27354a;color:#c6d5e9}
+.active{background:#1d4938;color:#7ff0b0}
+.footer{text-align:center;color:#64738a;font-size:10px;padding:12px}
+
+@media(max-width:480px){
+    body{padding:8px}
+    .panel{padding:11px;border-radius:12px}
+    header{padding:10px 0 14px}
+    header h1{font-size:23px}
+    .cells{gap:5px}
+    .cell{border-radius:9px;gap:5px}
+    .action{padding:10px 8px;font-size:13px}
+    .turn{font-size:16px;padding:12px}
+    .player-title strong{font-size:14px}
+    .player-title span{font-size:10px}
+}
+@media(max-width:350px){
+    body{padding:6px}
+    .panel{padding:9px}
+    .cells{gap:4px}
+    .cell{min-height:48px}
+    .action{font-size:12px;padding:9px 5px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<h1>CHOPSTICKS DUEL</h1>
+<p>ONLINE TACTICAL FINGER BATTLE</p>
+</header>
+
+<section id="loginPanel" class="panel">
+<strong>온라인 접속</strong>
+<p class="info">사용할 닉네임을 입력해 줘.</p>
+<input id="nickname" maxlength="16" placeholder="닉네임">
+<div class="controls">
+<button class="action primary" onclick="login()">접속하기</button>
+</div>
+</section>
+
+<section id="lobby" class="hidden">
+<div class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<strong>온라인 대기실</strong>
+<span class="tag active" id="myName"></span>
+</div>
+<p class="info">접속 중인 플레이어에게 도전을 신청할 수 있어.</p>
+<div id="onlineList"></div>
+<div id="notice"></div>
+</div>
+<div class="panel hidden" id="invitePanel">
+<strong>대전 신청</strong>
+<p class="info" id="inviteText"></p>
+<div class="controls">
+<button class="action primary" onclick="acceptInvite()">수락</button>
+<button class="action red" onclick="declineInvite()">거절</button>
+</div>
+</div>
+</section>
+
+<section id="game" class="hidden">
+<div class="turn" id="turnDisplay">대전 준비 중</div>
+
+<div class="panel">
+<div class="player-title">
+<strong id="opponentName">상대</strong>
+<span id="opponentCount"></span>
+</div>
+<div class="cells" id="opponentCells"></div>
+</div>
+
+<div class="panel">
+<div class="player-title">
+<strong id="myPlayerName">나</strong>
+<span id="myCount"></span>
+</div>
+<div class="cells" id="myCells"></div>
+</div>
+
+<div class="panel">
+<strong>공격량 선택</strong>
+<div class="controls" id="amountButtons"></div>
+<p class="info">주황색은 사거리 안, 빨간색은 사거리 밖이야.</p>
+</div>
+
+<div class="panel">
+<strong>특수 능력</strong>
+<div class="controls">
+<button class="action special" id="reviveBtn" onclick="startRevive()">부활</button>
+<button class="action special" id="extraBtn" onclick="activateExtra()">연속 턴</button>
+</div>
+<p class="info" id="specialInfo"></p>
+</div>
+
+<div class="panel">
+<strong>게임 조작</strong>
+<div class="controls">
+<button class="action" onclick="cancelSelection()">선택 취소</button>
+<button class="action red" onclick="leaveGame()">대전 나가기</button>
+</div>
+<div id="message"></div>
+</div>
+
+<div class="panel">
+<strong>전투 기록</strong>
+<div id="log">아직 기록이 없어.</div>
+</div>
+</section>
+
+<div class="footer">CHOPSTICKS DUEL · ONLINE VERSION</div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+
+let myUsername = "";
+let mySide = -1;
+let gameState = null;
+let selectedSource = null;
+let selectedAmount = null;
+let reviveMode = false;
+let reviveStep = 0;
+let reviveSource = null;
+let incomingInvite = null;
+
+function el(id){
+    return document.getElementById(id);
+}
+
+function show(id){
+    el(id).classList.remove("hidden");
+}
+
+function hide(id){
+    el(id).classList.add("hidden");
+}
+
+function notice(text){
+    el("notice").textContent = text;
+}
+
+function setMessage(text){
+    el("message").textContent = text;
+}
+
+function login(){
+    const name = el("nickname").value.trim();
+    if(!name){
+        alert("닉네임을 입력해 줘.");
+        return;
+    }
+    socket.emit("login",name);
+}
+
+socket.on("connect",()=>{
+    if(myUsername){
+        socket.emit("login",myUsername);
+    }
+});
+
+socket.on("login-success",name=>{
+    myUsername=name;
+    el("myName").textContent=name;
+    hide("loginPanel");
+    show("lobby");
+    hide("game");
+    notice("서버에 접속했어.");
+});
+
+socket.on("login-error",message=>{
+    alert(message);
+});
+
+socket.on("online-list",list=>{
+    if(!myUsername)return;
+
+    const box=el("onlineList");
+    box.innerHTML="";
+
+    const others=list.filter(user=>user.id!==socket.id);
+
+    if(others.length===0){
+        box.innerHTML='<p class="info">현재 접속 중인 다른 플레이어가 없어.</p>';
+        return;
+    }
+
+    others.forEach(user=>{
+        const row=document.createElement("div");
+        row.className="user";
+
+        const left=document.createElement("div");
+        const name=document.createElement("strong");
+        name.textContent=user.username;
+
+        const status=document.createElement("small");
+        status.textContent=user.playing?" · 대전 중":" · 접속 중";
+
+        left.append(name,status);
+
+        const button=document.createElement("button");
+        button.className="action primary";
+        button.textContent="도전";
+        button.disabled=user.playing;
+
+        button.onclick=()=>{
+            socket.emit("invite",user.id);
+        };
+
+        row.append(left,button);
+        box.appendChild(row);
+    });
+});
+
+socket.on("notice",message=>{
+    notice(message);
+});
+
+socket.on("incoming-invite",data=>{
+    incomingInvite=data;
+    el("inviteText").textContent=data.fromName+"님이 대전을 신청했어.";
+    show("invitePanel");
+});
+
+function acceptInvite(){
+    if(!incomingInvite)return;
+    socket.emit("accept-invite");
+    hide("invitePanel");
+    incomingInvite=null;
+}
+
+function declineInvite(){
+    socket.emit("decline-invite");
+    hide("invitePanel");
+    incomingInvite=null;
+}
+
+socket.on("match-start",()=>{
+    hide("lobby");
+    show("game");
+    selectedSource=null;
+    selectedAmount=null;
+    reviveMode=false;
+    reviveStep=0;
+    setMessage("대전이 시작됐어.");
+});
+
+socket.on("game-state",data=>{
+    gameState=data.state;
+    mySide=data.side;
+    el("opponentName").textContent=data.opponentName;
+    el("myPlayerName").textContent=data.myName;
+    render();
+});
+
+socket.on("opponent-left",()=>{
+    gameState=null;
+    selectedSource=null;
+    selectedAmount=null;
+    reviveMode=false;
+    hide("game");
+    show("lobby");
+    notice("상대가 대전에서 나갔어.");
+});
+
+function living(side){
+    return gameState.board[side].filter(x=>x>0).length;
+}
+
+function tally(value){
+    let html='<div class="tally">';
+    for(let i=0;i<Math.min(value,4);i++){
+        html+='<span class="stick"></span>';
+    }
+    html+='</div>';
+    return html;
+}
+
+function renderCells(containerId,side){
+    const container=el(containerId);
+    container.innerHTML="";
+
+    for(let i=0;i<5;i++){
+        const value=gameState.board[side][i];
+        const button=document.createElement("button");
+        button.className="cell";
+
+        if(value===0){
+            button.classList.add("dead");
+            button.innerHTML='<span>✕</span><span class="index">사망</span>';
+        }else{
+            button.innerHTML=tally(value)+'<span class="index">'+(i+1)+'번</span>';
+        }
+
+        if(side===mySide&&selectedSource===i){
+            button.classList.add("selected");
+        }
+
+        if(side===mySide&&reviveMode&&reviveStep===1&&reviveSource===i){
+            button.classList.add("selected");
+        }
+
+        if(side!==mySide&&selectedSource!==null&&selectedAmount!==null&&value>0){
+            button.classList.add(Math.abs(selectedSource-i)<=1?"range":"outside");
+        }
+
+        button.onclick=()=>cellClick(side,i);
+        container.appendChild(button);
+    }
+}
+
+function render(){
+    if(!gameState)return;
+
+    renderCells("opponentCells",1-mySide);
+    renderCells("myCells",mySide);
+
+    el("opponentCount").textContent="생존 "+living(1-mySide)+" / 5";
+    el("myCount").textContent="생존 "+living(mySide)+" / 5";
+
+    if(gameState.gameOver){
+        const winner=living(0)===0?1:0;
+        el("turnDisplay").textContent="PLAYER "+(winner+1)+" 승리!";
+    }else{
+        el("turnDisplay").textContent=gameState.turn===mySide?"내 차례":"상대 차례";
+    }
+
+    const amountBox=el("amountButtons");
+    amountBox.innerHTML="";
+
+    if(reviveMode){
+        const text=document.createElement("span");
+        text.className="info";
+        text.textContent=reviveStep===1?"소모할 살아 있는 손가락을 선택해 줘.":"부활시킬 죽은 손가락을 선택해 줘.";
+        amountBox.appendChild(text);
+    }else if(selectedSource!==null){
+        const max=gameState.board[mySide][selectedSource];
+
+        for(let n=1;n<=max;n++){
+            const button=document.createElement("button");
+            button.className="action "+(selectedAmount===n?"primary":"");
+            button.textContent="+"+n;
+            button.onclick=()=>chooseAmount(n);
+            amountBox.appendChild(button);
+        }
+    }else{
+        const text=document.createElement("span");
+        text.className="info";
+        text.textContent="자신의 살아 있는 손가락을 선택해 줘.";
+        amountBox.appendChild(text);
+    }
+
+    el("reviveBtn").disabled=
+        gameState.gameOver||
+        gameState.turn!==mySide||
+        mySide!==gameState.first||
+        gameState.reviveUsed||
+        !gameState.board[mySide].some(x=>x>0)||
+        !gameState.board[mySide].some(x=>x===0);
+
+    el("extraBtn").disabled=
+        gameState.gameOver||
+        gameState.turn!==mySide||
+        mySide===gameState.first||
+        gameState.extraUsed||
+        gameState.extraArmed;
+
+    el("reviveBtn").textContent=gameState.reviveUsed?"부활 사용 완료":"부활";
+    el("extraBtn").textContent=gameState.extraUsed?"연속 턴 사용 완료":gameState.extraArmed?"연속 턴 예약됨":"연속 턴";
+
+    el("specialInfo").textContent=
+        "선공 부활: "+(gameState.reviveUsed?"사용 완료":"사용 가능")+
+        " / 후공 연속 턴: "+(gameState.extraUsed?"사용 완료":"사용 가능");
+
+    el("log").innerHTML="";
+    gameState.logs.forEach(message=>{
+        const line=document.createElement("div");
+        line.textContent=message;
+        el("log").appendChild(line);
+    });
+}
+
+function cellClick(side,index){
+    if(!gameState||gameState.gameOver)return;
+    if(gameState.turn!==mySide){
+        setMessage("상대 차례야.");
+        return;
+    }
+
+    const value=gameState.board[side][index];
+
+    if(reviveMode){
+        if(side!==mySide){
+            setMessage("자신의 손가락만 선택할 수 있어.");
+            return;
+        }
+
+        if(reviveStep===1){
+            if(value===0){
+                setMessage("소모할 살아 있는 손가락을 선택해 줘.");
+                return;
+            }
+
+            reviveSource=index;
+            reviveStep=2;
+            setMessage("이제 부활시킬 죽은 손가락을 선택해 줘.");
+            render();
+            return;
+        }
+
+        if(reviveStep===2){
+            if(value!==0){
+                setMessage("부활시킬 죽은 손가락을 선택해 줘.");
+                return;
+            }
+
+            if(index===reviveSource){
+                setMessage("서로 다른 손가락을 선택해야 해.");
+                return;
+            }
+
+            socket.emit("game-action",{
+                type:"revive",
+                sourceIndex:reviveSource,
+                targetIndex:index
+            });
+
+            reviveMode=false;
+            reviveStep=0;
+            reviveSource=null;
+            return;
+        }
+    }
+
+    if(selectedSource===null){
+        if(side!==mySide||value===0){
+            setMessage("자신의 살아 있는 손가락을 먼저 선택해 줘.");
+            return;
+        }
+
+        selectedSource=index;
+        selectedAmount=null;
+        setMessage("공격량을 선택해 줘.");
+        render();
+        return;
+    }
+
+    if(selectedAmount===null){
+        if(side===mySide&&value>0){
+            selectedSource=index;
+            setMessage("공격량을 선택해 줘.");
+            render();
+        }else{
+            setMessage("먼저 공격량을 선택해 줘.");
+        }
+        return;
+    }
+
+    if(value===0){
+        setMessage("죽은 손가락은 선택할 수 없어.");
+        return;
+    }
+
+    socket.emit("game-action",{
+        type:"move",
+        sourceIndex:selectedSource,
+        targetIndex:index,
+        targetSide:side===mySide?"self":"enemy",
+        amount:selectedAmount
+    });
+
+    selectedSource=null;
+    selectedAmount=null;
+}
+
+function chooseAmount(n){
+    if(!gameState||selectedSource===null||reviveMode)return;
+    if(gameState.turn!==mySide)return;
+
+    const max=gameState.board[mySide][selectedSource];
+    if(n<1||n>max)return;
+
+    selectedAmount=n;
+    setMessage("대상 손가락을 선택해 줘.");
+    render();
+}
+
+function startRevive(){
+    if(!gameState||gameState.turn!==mySide)return;
+    if(mySide!==gameState.first||gameState.reviveUsed)return;
+
+    reviveMode=true;
+    reviveStep=1;
+    reviveSource=null;
+    selectedSource=null;
+    selectedAmount=null;
+
+    setMessage("소모할 살아 있는 손가락을 선택해 줘.");
+    render();
+}
+
+function activateExtra(){
+    if(!gameState||gameState.turn!==mySide)return;
+    if(mySide===gameState.first||gameState.extraUsed)return;
+
+    socket.emit("game-action",{type:"extra"});
+    setMessage("연속 턴을 예약했어.");
+}
+
+function cancelSelection(){
+    selectedSource=null;
+    selectedAmount=null;
+    reviveMode=false;
+    reviveStep=0;
+    reviveSource=null;
+
+    setMessage("선택을 취소했어.");
+    if(gameState)render();
+}
+
+function leaveGame(){
+    socket.emit("leave-game");
+    gameState=null;
+    selectedSource=null;
+    selectedAmount=null;
+    reviveMode=false;
+    hide("game");
+    show("lobby");
+    notice("대전에서 나왔어.");
+}
+</script>
+</body>
+</html>
