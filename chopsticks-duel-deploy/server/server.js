@@ -11,6 +11,7 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, "../public")));
+
 app.get("/health", (req, res) => {
     res.status(200).send("CHOPSTICKS DUEL ONLINE");
 });
@@ -42,9 +43,12 @@ function makeGame() {
         reviveUsed: false,
         extraUsed: false,
         extraArmed: false,
-        openingAttackUsed: false,
+        firstExtraPending: true,
+        firstExtraActive: false,
         gameOver: false,
-        logs: ["PLAYER " + (first + 1) + " 선공으로 시작!"]
+        logs: [
+            "🪙 동전 던지기 결과: PLAYER " + (first + 1) + " 선공!"
+        ]
     };
 }
 
@@ -78,18 +82,39 @@ function finishAction(room, side) {
 
     if (living(game.board, 0) === 0 || living(game.board, 1) === 0) {
         game.gameOver = true;
+
         const winner = living(game.board, 0) === 0 ? 1 : 0;
-        addLog(game, "PLAYER " + (winner + 1) + " 승리!");
+
+        addLog(game, "🏆 PLAYER " + (winner + 1) + " 승리!");
         return;
+    }
+
+    if (side === game.first) {
+        if (game.firstExtraPending) {
+            game.firstExtraPending = false;
+            game.firstExtraActive = true;
+
+            addLog(game, "⚡ 선공 첫 행동 완료! 자동 연속 턴 발동!");
+            return;
+        }
+
+        if (game.firstExtraActive) {
+            game.firstExtraActive = false;
+            game.turn = 1 - side;
+            addLog(game, "➡️ 선공 연속 행동 종료! 후공 차례!");
+            return;
+        }
     }
 
     if (game.extraArmed && side !== game.first) {
         game.extraArmed = false;
         game.extraUsed = true;
-        addLog(game, "후공 연속 턴 발동!");
-    } else {
-        game.turn = 1 - side;
+
+        addLog(game, "⚡ 후공 연속 턴 발동!");
+        return;
     }
+
+    game.turn = 1 - side;
 }
 
 function getRoom(socket) {
@@ -249,22 +274,16 @@ io.on("connection", socket => {
             if (targetSide !== side) {
                 const distance = Math.abs(sourceIndex - targetIndex);
                 increase = distance <= 1 ? amount : 1;
-
-                if (side === game.first && !game.openingAttackUsed) {
-                    increase *= 2;
-                    game.openingAttackUsed = true;
-                    addLog(game, "선공 첫 공격! 데미지 2배!");
-                }
             }
 
             const next = targetBoard[targetIndex] + increase;
 
             if (next >= 5) {
                 targetBoard[targetIndex] = 0;
-                addLog(game, "PLAYER " + (targetSide + 1) + "의 " + (targetIndex + 1) + "번 손가락 사망!");
+                addLog(game, "💥 PLAYER " + (targetSide + 1) + "의 " + (targetIndex + 1) + "번 손가락 사망!");
             } else {
                 targetBoard[targetIndex] = next;
-                addLog(game, "PLAYER " + (targetSide + 1) + "의 " + (targetIndex + 1) + "번 손가락: " + next);
+                addLog(game, "👆 PLAYER " + (targetSide + 1) + "의 " + (targetIndex + 1) + "번 손가락: " + next);
             }
 
             finishAction(room, side);
@@ -287,7 +306,8 @@ io.on("connection", socket => {
             own[targetIndex] = 1;
 
             game.reviveUsed = true;
-            addLog(game, "PLAYER " + (side + 1) + " 부활 능력 사용!");
+
+            addLog(game, "💚 PLAYER " + (side + 1) + " 부활 능력 사용!");
 
             finishAction(room, side);
             sendGameState(room);
@@ -298,7 +318,8 @@ io.on("connection", socket => {
             if (side === game.first || game.extraUsed || game.extraArmed) return;
 
             game.extraArmed = true;
-            addLog(game, "후공이 연속 턴을 예약했어.");
+
+            addLog(game, "⚡ 후공이 연속 턴을 예약했어.");
             sendGameState(room);
         }
     });
